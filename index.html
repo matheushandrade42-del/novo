@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Batalha de Feiticeiros</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-screen {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .battlefield {
+            flex: 1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 40px 80px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .battlefield::before {
+            content: '✨';
+            position: absolute;
+            font-size: 30px;
+            animation: sparkle 3s infinite;
+            opacity: 0;
+        }
+
+        @keyframes sparkle {
+            0%, 100% { opacity: 0; transform: translateY(0) scale(0); }
+            50% { opacity: 1; transform: translateY(-20px) scale(1); }
+        }
+
+        .character {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            transition: transform 0.3s;
+        }
+
+        .character-sprite {
+            font-size: 120px;
+            filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.5));
+            transition: all 0.3s;
+        }
+
+        .player-character {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .enemy-character {
+            animation: float 3s ease-in-out infinite 1.5s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .character.attacking {
+            animation: attack 0.6s;
+        }
+
+        @keyframes attack {
+            0% { transform: translateX(0) scale(1); }
+            50% { transform: translateX(30px) scale(1.1); }
+            100% { transform: translateX(0) scale(1); }
+        }
+
+        .enemy-character.attacking {
+            animation: attack-enemy 0.6s;
+        }
+
+        @keyframes attack-enemy {
+            0% { transform: translateX(0) scale(1); }
+            50% { transform: translateX(-30px) scale(1.1); }
+            100% { transform: translateX(0) scale(1); }
+        }
+
+        .character.hit {
+            animation: hit 0.5s;
+        }
+
+        @keyframes hit {
+            0%, 100% { transform: translateX(0); filter: brightness(1); }
+            25% { transform: translateX(-10px); filter: brightness(2); }
+            50% { transform: translateX(10px); filter: brightness(2); }
+            75% { transform: translateX(-5px); filter: brightness(2); }
+        }
+
+        .health-container {
+            margin-top: 20px;
+            width: 200px;
+        }
+
+        .health-label {
+            color: white;
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .health-bar {
+            background: rgba(0, 0, 0, 0.5);
+            height: 25px;
+            border-radius: 15px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .health-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9em;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        .player-health {
+            background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+        }
+
+        .enemy-health {
+            background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+        }
+
+        .spell-projectile {
+            position: absolute;
+            font-size: 60px;
+            pointer-events: none;
+            z-index: 100;
+            filter: drop-shadow(0 0 10px currentColor);
+        }
+
+        .controls-panel {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px;
+            border-top: 3px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .controls-title {
+            color: white;
+            text-align: center;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .spells-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .spell-button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 25px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .spell-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .spell-button:hover::before {
+            left: 100%;
+        }
+
+        .spell-button:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(139, 92, 246, 0.6);
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+
+        .spell-button:active {
+            transform: translateY(-2px);
+        }
+
+        .spell-button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .spell-icon {
+            font-size: 2.5em;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .spell-name {
+            display: block;
+            font-size: 1.2em;
+            margin-bottom: 8px;
+        }
+
+        .spell-stats {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .battle-log {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 30px;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.1em;
+            min-width: 400px;
+            text-align: center;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .game-over-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .game-over-content {
+            text-align: center;
+            color: white;
+            padding: 50px;
+            background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: scaleIn 0.5s;
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .game-over-content h2 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-over-content p {
+            font-size: 1.3em;
+            margin-bottom: 30px;
+        }
+
+        .restart-button {
+            background: white;
+            color: #6366f1;
+            border: none;
+            padding: 15px 50px;
+            border-radius: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .restart-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        .damage-number {
+            position: absolute;
+            font-size: 40px;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+            animation: damageFloat 1s ease-out forwards;
+            z-index: 1000;
+        }
+
+        @keyframes damageFloat {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-80px) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-screen">
+        <div class="battlefield" id="battlefield">
+            <div class="battle-log" id="battleLog">Escolha sua magia para atacar!</div>
+            
+            <div class="character player-character" id="playerChar">
+                <div class="character-sprite">🧙‍♂️</div>
+                <div class="health-container">
+                    <div class="health-label">VOCÊ</div>
+                    <div class="health-bar">
+                        <div class="health-fill player-health" id="playerHealth">100 HP</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="character enemy-character" id="enemyChar">
+                <div class="character-sprite">👹</div>
+                <div class="health-container">
+                    <div class="health-label">INIMIGO</div>
+                    <div class="health-bar">
+                        <div class="health-fill enemy-health" id="enemyHealth">100 HP</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-panel">
+            <div class="controls-title">⚡ ESCOLHA SUA MAGIA ⚡</div>
+            <div class="spells-grid">
+                <button class="spell-button" onclick="castSpell(1)">
+                    <span class="spell-icon">🔥</span>
+                    <span class="spell-name">Bola de Fogo</span>
+                    <span class="spell-stats">Dano: 30 | Acerto: 60%</span>
+                </button>
+                <button class="spell-button" onclick="castSpell(2)">
+                    <span class="spell-icon">❄️</span>
+                    <span class="spell-name">Raio Congelante</span>
+                    <span class="spell-stats">Dano: 20 | Acerto: 80%</span>
+                </button>
+                <button class="spell-button" onclick="castSpell(3)">
+                    <span class="spell-icon">☄️</span>
+                    <span class="spell-name">Chuva de Meteoros</span>
+                    <span class="spell-stats">Dano: 50 | Acerto: 30%</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-over-screen" id="gameOverScreen">
+        <div class="game-over-content" id="gameOverContent"></div>
+    </div>
+
+    <script>
+        let playerHP = 100;
+        let enemyHP = 100;
+        let gameActive = true;
+
+        const spells = {
+            1: { name: 'Bola de Fogo', damage: 30, accuracy: 60, icon: '🔥', color: '#ff4444' },
+            2: { name: 'Raio Congelante', damage: 20, accuracy: 80, icon: '❄️', color: '#44aaff' },
+            3: { name: 'Chuva de Meteoros', damage: 50, accuracy: 30, icon: '☄️', color: '#ff8800' }
+        };
+
+        function updateLog(message) {
+            const log = document.getElementById('battleLog');
+            log.textContent = message;
+        }
+
+        function updateHealth() {
+            const playerBar = document.getElementById('playerHealth');
+            const enemyBar = document.getElementById('enemyHealth');
+            
+            playerHP = Math.max(0, playerHP);
+            enemyHP = Math.max(0, enemyHP);
+            
+            playerBar.style.width = playerHP + '%';
+            playerBar.textContent = playerHP + ' HP';
+            
+            enemyBar.style.width = enemyHP + '%';
+            enemyBar.textContent = enemyHP + ' HP';
+        }
+
+        function createProjectile(spellId, isPlayer) {
+            const spell = spells[spellId];
+            const projectile = document.createElement('div');
+            projectile.className = 'spell-projectile';
+            projectile.textContent = spell.icon;
+            projectile.style.color = spell.color;
+            
+            const battlefield = document.getElementById('battlefield');
+            const playerChar = document.getElementById('playerChar');
+            const enemyChar = document.getElementById('enemyChar');
+            
+            const startRect = isPlayer ? playerChar.getBoundingClientRect() : enemyChar.getBoundingClientRect();
+            const endRect = isPlayer ? enemyChar.getBoundingClientRect() : playerChar.getBoundingClientRect();
+            
+            projectile.style.left = startRect.left + startRect.width / 2 + 'px';
+            projectile.style.top = startRect.top + startRect.height / 2 + 'px';
+            
+            battlefield.appendChild(projectile);
+            
+            const deltaX = endRect.left - startRect.left;
+            const deltaY = endRect.top - startRect.top;
+            
+            projectile.animate([
+                { transform: 'translate(0, 0) rotate(0deg) scale(1)' },
+                { transform: `translate(${deltaX}px, ${deltaY}px) rotate(720deg) scale(1.5)` }
+            ], {
+                duration: 800,
+                easing: 'ease-in-out'
+            });
+            
+            setTimeout(() => projectile.remove(), 800);
+        }
+
+        function showDamage(damage, isPlayer) {
+            const damageNum = document.createElement('div');
+            damageNum.className = 'damage-number';
+            damageNum.textContent = `-${damage}`;
+            
+            const target = isPlayer ? document.getElementById('playerChar') : document.getElementById('enemyChar');
+            const rect = target.getBoundingClientRect();
+            
+            damageNum.style.left = rect.left + rect.width / 2 + 'px';
+            damageNum.style.top = rect.top + 'px';
+            
+            document.body.appendChild(damageNum);
+            setTimeout(() => damageNum.remove(), 1000);
+        }
+
+        function checkGameOver() {
+            if (playerHP <= 0 || enemyHP <= 0) {
+                gameActive = false;
+                const gameOverScreen = document.getElementById('gameOverScreen');
+                const gameOverContent = document.getElementById('gameOverContent');
+                
+                setTimeout(() => {
+                    gameOverScreen.style.display = 'flex';
+                    
+                    if (playerHP > enemyHP) {
+                        gameOverContent.innerHTML = `
+                            <h2>🎉 VITÓRIA! 🎉</h2>
+                            <p>Você derrotou o inimigo com maestria!</p>
+                            <button class="restart-button" onclick="restartGame()">Jogar Novamente</button>
+                        `;
+                    } else {
+                        gameOverContent.innerHTML = `
+                            <h2>💀 DERROTA 💀</h2>
+                            <p>O inimigo foi mais forte desta vez...</p>
+                            <button class="restart-button" onclick="restartGame()">Tentar Novamente</button>
+                        `;
+                    }
+                }, 1000);
+                return true;
+            }
+            return false;
+        }
+
+        function castSpell(spellId) {
+            if (!gameActive) return;
+            
+            const buttons = document.querySelectorAll('.spell-button');
+            buttons.forEach(btn => btn.disabled = true);
+            
+            const spell = spells[spellId];
+            const playerChar = document.getElementById('playerChar');
+            const enemyChar = document.getElementById('enemyChar');
+            
+            updateLog(`Você conjurou ${spell.icon} ${spell.name}!`);
+            
+            playerChar.classList.add('attacking');
+            setTimeout(() => playerChar.classList.remove('attacking'), 600);
+            
+            createProjectile(spellId, true);
+            
+            setTimeout(() => {
+                const hitChance = Math.random() * 100;
+                
+                if (hitChance <= spell.accuracy) {
+                    enemyHP -= spell.damage;
+                    updateLog(`✨ Acertou em cheio! ${spell.damage} de dano!`);
+                    enemyChar.classList.add('hit');
+                    showDamage(spell.damage, false);
+                    setTimeout(() => enemyChar.classList.remove('hit'), 500);
+                } else {
+                    updateLog(`❌ Errou! O feitiço passou longe!`);
+                }
+                
+                updateHealth();
+                
+                if (!checkGameOver()) {
+                    setTimeout(() => enemyTurn(), 1500);
+                }
+            }, 800);
+        }
+
+        function enemyTurn() {
+            const spellId = Math.floor(Math.random() * 3) + 1;
+            const spell = spells[spellId];
+            const enemyChar = document.getElementById('enemyChar');
+            const playerChar = document.getElementById('playerChar');
+            
+            updateLog(`Inimigo conjurou ${spell.icon} ${spell.name}!`);
+            
+            enemyChar.classList.add('attacking');
+            setTimeout(() => enemyChar.classList.remove('attacking'), 600);
+            
+            createProjectile(spellId, false);
+            
+            setTimeout(() => {
+                const hitChance = Math.random() * 100;
+                
+                if (hitChance <= spell.accuracy) {
+                    playerHP -= spell.damage;
+                    updateLog(`💥 Você foi atingido! ${spell.damage} de dano!`);
+                    playerChar.classList.add('hit');
+                    showDamage(spell.damage, true);
+                    setTimeout(() => playerChar.classList.remove('hit'), 500);
+                } else {
+                    updateLog(`🛡️ Você desviou do ataque!`);
+                }
+                
+                updateHealth();
+                
+                if (!checkGameOver()) {
+                    setTimeout(() => {
+                        updateLog('Escolha sua magia para atacar!');
+                        const buttons = document.querySelectorAll('.spell-button');
+                        buttons.forEach(btn => btn.disabled = false);
+                    }, 1000);
+                }
+            }, 800);
+        }
+
+        function restartGame() {
+            playerHP = 100;
+            enemyHP = 100;
+            gameActive = true;
+            
+            document.getElementById('gameOverScreen').style.display = 'none';
+            updateHealth();
+            updateLog('Escolha sua magia para atacar!');
+            
+            const buttons = document.querySelectorAll('.spell-button');
+            buttons.forEach(btn => btn.disabled = false);
+        }
+    </script>
+</body>
+</html>
